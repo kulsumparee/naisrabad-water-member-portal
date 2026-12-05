@@ -41,7 +41,8 @@
     "web": "expo start --web --port 8741",
     "lint": "expo lint",
     "doctor": "npx expo-doctor",
-    "build:apk": "npx eas-cli@latest build -p android --profile preview"
+    "build:apk": "npx eas-cli@latest build -p android --profile preview",
+    "build": "expo export --platform web"
   },
   "private": true,
   "devDependencies": {
