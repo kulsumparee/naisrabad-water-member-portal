@@ -9,12 +9,20 @@
       "environment": "preview",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://detgsdlwbbgnwbxryzaq.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRldGdzZGx3YmJnbndieHJ5emFxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMTg5MjEsImV4cCI6MjExMTY5NDkyMX0.qB4fV6SHFr2AhtqL2R3NQxSoQ3r2EsbU-dkOeof2sLQ"
       }
     },
     "production": {
       "environment": "production",
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://detgsdlwbbgnwbxryzaq.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRldGdzZGx3YmJnbndieHJ5emFxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMTg5MjEsImV4cCI6MjExMTY5NDkyMX0.qB4fV6SHFr2AhtqL2R3NQxSoQ3r2EsbU-dkOeof2sLQ"
       }
     }
   }

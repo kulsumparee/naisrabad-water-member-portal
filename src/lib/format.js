@@ -72,13 +72,15 @@ export function formatPhone(value) {
 }
 
 export const PAYMENT_METHODS = [
-  { value: 'jazzcash', label: 'JazzCash', needsRef: true, refHint: 'JazzCash transaction ID (TID)' },
-  { value: 'easypaisa', label: 'Easypaisa', needsRef: true, refHint: 'Easypaisa transaction ID' },
-  { value: 'bank_transfer', label: 'Bank transfer', needsRef: true, refHint: 'Bank reference / IBFT number' },
-  { value: 'cash', label: 'Cash', needsRef: false, refHint: 'Slip number (optional)' },
+  { value: 'jazzcash', label: 'JazzCash', refHint: 'JazzCash transaction ID (TID)' },
+  { value: 'easypaisa', label: 'Easypaisa', refHint: 'Easypaisa transaction ID' },
+  { value: 'bank_transfer', label: 'Bank transfer', refHint: 'Bank reference / IBFT number' },
 ]
 
+const OTHER_METHOD_LABELS = { cash: 'Cash', other: 'Mobile wallet' }
+
 export function methodLabel(value) {
-  if (value === 'other') return 'Mobile wallet'
-  return PAYMENT_METHODS.find((method) => method.value === value)?.label || value || '—'
+  return (
+    PAYMENT_METHODS.find((method) => method.value === value)?.label || OTHER_METHOD_LABELS[value] || value || '—'
+  )
 }

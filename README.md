@@ -2,11 +2,13 @@
 
 Native Android app (React Native + Expo) for registered members of the Nasirabad
 village water scheme. Members sign in with their **Member Code**, see what they owe
-each month, send JazzCash / Easypaisa / bank / cash payment proof, and get
+each month, send JazzCash / Easypaisa / bank transfer payment proof, and get
 notifications when the committee approves or rejects it.
 
-It talks to the **same Supabase project as the Admin Dashboard**. Committee staff
-review payment proofs in the dashboard's new **Payment proofs** page.
+It talks to the **same Supabase project as the Admin Dashboard** and uses the
+dashboard's existing payment verification (`payment_submissions`,
+`submit_payment_proof`, `review_payment_submission`). Committee staff approve or
+reject proofs on the dashboard's **Payment Verification** page.
 
 ## Screens
 
@@ -17,7 +19,7 @@ review payment proofs in the dashboard's new **Payment proofs** page.
 | Home | Current month fee and status, outstanding total, total paid, unpaid months, connection details |
 | Fees | Every month with fee, paid, balance, status, payment date and receipt number |
 | Month details | Breakdown, rejection reason, receipts, proofs sent from the app (private screenshot viewer) |
-| Pay monthly fee | Pick month, amount, method, transaction ID, camera/gallery screenshot, submit |
+| Pay monthly fee | Pick a billed month, method, transaction ID, camera/gallery screenshot, submit (full amount due) |
 | Receipt | Committee receipt with share button |
 | Alerts | Payment updates, fee reminders and announcements, with unread badge |
 | Profile | Member and connection details, push status, change password, sign out |
@@ -28,7 +30,7 @@ Statuses: **Paid**, **Unpaid**, **Pending Verification**, **Partially Paid**, **
 
 ```bash
 npm install
-cp .env.example .env.local   # optional – leave empty for demo mode
+cp .env.example .env.local   # fill in the live project, or leave empty for demo mode
 npm start                    # Expo dev server on port 8741 (press "a" for Android)
 npm run web                  # quick look in a browser
 ```
@@ -50,10 +52,11 @@ npm run doctor
 The app only ever uses the **publishable / anon key**. Never put the service-role
 key in this repo, `.env.local` or EAS variables.
 
-1. Apply the backend changes from the Admin Dashboard repo (branch
-   `cursor/member-app-backend-64ce`): migration `20251204_member_app.sql`, Edge
-   Functions `member-sign-in`, `enable-member-login`, `send-push`, and the Vault
-   secrets described in `supabase/migrations/README.md` there.
+1. The backend pieces live in the Admin Dashboard repo (branch
+   `cursor/member-app-v2-64ce`): migration `20251208_member_app_support.sql`, Edge
+   Functions `member-sign-in`, `enable-member-login`, `send-push`, the
+   `PUSH_WEBHOOK_SECRET` function secret and the Vault secrets `project_url` and
+   `push_webhook_secret`. They are already applied to the live project.
 2. Put the project URL and anon key in `.env.local`:
 
    ```
@@ -69,12 +72,11 @@ key in this repo, `.env.local` or EAS variables.
 ```bash
 npx eas-cli@latest login
 npx eas-cli@latest init                      # creates the Expo project and writes extra.eas.projectId
-npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_SUPABASE_URL --value https://<ref>.supabase.co --visibility plaintext
-npx eas-cli@latest env:create --environment preview --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon key> --visibility plaintext
 npm run build:apk                            # preview profile → installable .apk
 ```
 
-EAS prints a link and QR code; open it on the phone to download and install the APK
+The live project URL and anon key are set in `eas.json` for the preview and
+production profiles. EAS prints a link and QR code; open it on the phone to download and install the APK
 (allow "install unknown apps" for your browser).
 
 ### Push notifications on Android
@@ -100,9 +102,9 @@ security.
 - Sessions live in Android encrypted storage (`expo-secure-store`); sign-out also
   removes the device's push token.
 - Row Level Security limits every read to the signed-in member's own rows.
-- Members cannot insert or update payment submissions directly. `submit_payment`
-  validates the month, amount and screenshot, and always creates a
-  *Pending Verification* record. Only staff can call `review_payment_submission`.
+- Members cannot insert or update payment submissions directly.
+  `submit_payment_proof` only accepts a billed, unpaid month, records the amount due
+  and always creates a *Pending Verification* record. Only staff can call `review_payment_submission`.
 - Screenshots go to the private `payment-proofs` bucket under the member's own
   folder and are only shown through two-minute signed URLs.
 

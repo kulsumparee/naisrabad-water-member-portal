@@ -48,8 +48,8 @@ export async function fetchAccount() {
     supabase
       .from('payment_submissions')
       .select(
-        'id, bill_id, period_year, period_month, amount, method, transaction_ref, payer_account, ' +
-          'member_note, status, rejection_reason, submitted_at, reviewed_at, proof_path, payment_id',
+        'id, bill_id, period_year, period_month, amount, channel, transaction_id, status, ' +
+          'rejection_reason, submitted_at, reviewed_at, proof_path, receipt_numbers',
       )
       .order('submitted_at', { ascending: false })
       .limit(100),
@@ -71,7 +71,16 @@ export async function fetchAccount() {
     connection: preferred ? { ...preferred, area: preferred.areas?.name || memberRow.areas?.name || null } : null,
     billingInfo: unwrap(billingResult, 'Could not load the monthly fee.') || null,
     bills: unwrap(billsResult, 'Could not load your monthly fees.') || [],
-    submissions: unwrap(submissionsResult, 'Could not load your payment submissions.') || [],
+    submissions: (unwrap(submissionsResult, 'Could not load your payment submissions.') || []).map(toSubmission),
+  }
+}
+
+function toSubmission(row) {
+  return {
+    ...row,
+    method: row.channel,
+    transaction_ref: row.transaction_id,
+    status: row.status === 'pending' ? 'pending_verification' : row.status,
   }
 }
 
@@ -150,7 +159,7 @@ export async function fetchProofUrl(path) {
   return unwrap(result, 'Could not open the screenshot.')?.signedUrl || null
 }
 
-export async function submitPayment({ memberId, year, month, amount, method, transactionRef, payerAccount, note, image, onStage }) {
+export async function submitPayment({ memberId, year, month, amount, method, transactionRef, image, onStage }) {
   if (isDemo) {
     await wait(800)
     onStage?.('Submitting payment…')
@@ -163,29 +172,13 @@ export async function submitPayment({ memberId, year, month, amount, method, tra
       period_month: month,
       amount,
       method,
-      transaction_ref: transactionRef || null,
-      payer_account: payerAccount || null,
-      member_note: note || null,
+      transaction_ref: transactionRef,
       status: 'pending_verification',
       rejection_reason: null,
       submitted_at: new Date().toISOString(),
       reviewed_at: null,
       proof_path: null,
-      payment_id: null,
-    }
-    if (!bill) {
-      demo.state.bills.unshift({
-        id: demo.nextId('bill'),
-        period_year: year,
-        period_month: month,
-        amount_due: demo.state.billingInfo.monthly_fee,
-        late_fee: 0,
-        amount_paid: 0,
-        due_date: `${year}-${String(month).padStart(2, '0')}-10`,
-        status: 'unpaid',
-        payments: [],
-      })
-      submission.bill_id = demo.state.bills[0].id
+      receipt_numbers: [],
     }
     demo.state.submissions.unshift(submission)
     demo.state.notifications.unshift({
@@ -210,15 +203,15 @@ export async function submitPayment({ memberId, year, month, amount, method, tra
   }
 
   onStage?.('Submitting payment…')
-  const result = await supabase.rpc('submit_payment', {
+  const result = await supabase.rpc('submit_payment_proof', {
     target_year: year,
     target_month: month,
-    amount,
-    method,
-    transaction_ref: transactionRef || null,
-    payer_account: payerAccount || null,
-    member_note: note || null,
+    channel: method,
+    transaction_id: transactionRef,
     proof_path: path,
   })
-  return unwrap(result, 'Your payment could not be submitted.')
+  if (result.error) {
+    await supabase.storage.from(PROOF_BUCKET).remove([path])
+  }
+  return { submission_id: unwrap(result, 'Your payment could not be submitted.'), status: 'pending_verification', amount }
 }

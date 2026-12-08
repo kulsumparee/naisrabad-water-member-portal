@@ -51,7 +51,7 @@ export default function MonthScreen() {
   }
 
   const latest = row.latestSubmission
-  const canPay = row.remaining > 0 && row.status !== STATUS.PENDING
+  const canPay = row.billed && row.remaining > 0 && row.status !== STATUS.PENDING
   const payLabel = row.status === STATUS.REJECTED ? 'Send payment again' : row.paid > 0 ? 'Pay the remaining balance' : 'Pay this month'
 
   return (

@@ -52,7 +52,7 @@ function CurrentMonthCard({ row, onPay, onOpen }) {
       </View>
     )
   }
-  const canPay = row.remaining > 0 && row.status !== STATUS.PENDING
+  const canPay = row.billed && row.remaining > 0 && row.status !== STATUS.PENDING
   return (
     <View style={styles.hero}>
       <View style={styles.heroTop}>
@@ -187,7 +187,7 @@ export default function DashboardScreen() {
         </Card>
       ) : null}
 
-      {summary.totalOutstanding > 0 && !(summary.current && summary.current.remaining > 0 && summary.current.status !== STATUS.PENDING) ? (
+      {summary.totalOutstanding > 0 && !(summary.current?.billed && summary.current.remaining > 0 && summary.current.status !== STATUS.PENDING) ? (
         <Button title={`Pay outstanding (${formatPkr(summary.totalOutstanding)})`} icon={Send} onPress={() => router.push('/pay')} />
       ) : null}
 

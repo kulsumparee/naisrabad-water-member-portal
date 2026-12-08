@@ -6,7 +6,6 @@ import * as ImagePicker from 'expo-image-picker'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   AlertCircle,
-  Banknote,
   Building2,
   Camera,
   CheckCircle2,
@@ -14,10 +13,8 @@ import {
   Hash,
   Images,
   Landmark,
-  MessageSquareText,
   Smartphone,
   Trash2,
-  UserRound,
   Wallet,
 } from 'lucide-react-native'
 import { useAccount } from '../hooks/useAccount'
@@ -42,13 +39,7 @@ import {
 import { OfflineBanner, useOnline } from '../components/OfflineBanner'
 import { colors, fonts, radius, space, type } from '../theme'
 
-const METHOD_ICONS = { jazzcash: Smartphone, easypaisa: Wallet, bank_transfer: Landmark, cash: Banknote }
-
-function parseAmount(text) {
-  const cleaned = String(text).replace(/,/g, '').trim()
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return NaN
-  return Number(cleaned)
-}
+const METHOD_ICONS = { jazzcash: Smartphone, easypaisa: Wallet, bank_transfer: Landmark }
 
 function SuccessView({ result, row, onHome, onMonth }) {
   return (
@@ -87,17 +78,13 @@ export default function PayScreen() {
   const selectedKey = monthKey || (payable.some((row) => row.key === params.month) ? params.month : payable[0]?.key)
   const row = payable.find((item) => item.key === selectedKey) || null
 
-  const [amountText, setAmountText] = useState(null)
   const [method, setMethod] = useState('jazzcash')
   const [transactionRef, setTransactionRef] = useState('')
-  const [payerAccount, setPayerAccount] = useState('')
-  const [note, setNote] = useState('')
   const [image, setImage] = useState(null)
   const [preparing, setPreparing] = useState(false)
   const [errors, setErrors] = useState({})
   const [stage, setStage] = useState(null)
 
-  const amountValue = amountText === null ? String(row?.remaining ?? '') : amountText
   const methodMeta = PAYMENT_METHODS.find((item) => item.value === method)
 
   const mutation = useMutation({
@@ -138,31 +125,23 @@ export default function PayScreen() {
 
   const validate = () => {
     const next = {}
-    const amount = parseAmount(amountValue)
     if (!row) next.month = 'Choose a month to pay.'
-    if (!Number.isFinite(amount) || amount <= 0) next.amount = 'Enter the amount you paid, for example 100.'
-    else if (row && amount > row.remaining) next.amount = `You owe ${formatPkr(row.remaining)} for this month. Enter that amount or less.`
     const ref = transactionRef.trim()
-    if (methodMeta.needsRef && ref.length < 4) next.transactionRef = 'Enter the transaction ID from your payment message (at least 4 characters).'
-    if (!methodMeta.needsRef && ref && ref.length < 4) next.transactionRef = 'A slip number needs at least 4 characters, or leave it empty.'
-    if (!image) next.image = method === 'cash' ? 'Add a photo of the committee slip.' : 'Add a screenshot of your payment.'
+    if (ref.length < 3) next.transactionRef = 'Enter the transaction ID from your payment message (at least 3 characters).'
+    if (!image) next.image = 'Add a screenshot of your payment.'
     setErrors(next)
-    return Object.keys(next).length === 0 ? amount : null
+    return Object.keys(next).length === 0
   }
 
   const submit = () => {
-    if (mutation.isPending) return
-    const amount = validate()
-    if (amount === null) return
+    if (mutation.isPending || !validate()) return
     mutation.mutate({
       memberId: data.member.id,
       year: row.year,
       month: row.month,
-      amount,
+      amount: row.remaining,
       method,
       transactionRef: transactionRef.trim(),
-      payerAccount: payerAccount.trim(),
-      note: note.trim(),
       image,
     })
   }
@@ -220,7 +199,7 @@ export default function PayScreen() {
           <View style={{ gap: space.sm }}>
             {!online ? <Text style={styles.footerHint}>Connect to the internet to send your payment.</Text> : null}
             <Button
-              title={submitting ? stage || 'Sending…' : `Submit ${Number.isFinite(parseAmount(amountValue)) ? formatPkr(parseAmount(amountValue)) : 'payment'}`}
+              title={submitting ? stage || 'Sending…' : `Submit ${row ? formatPkr(row.remaining) : 'payment'}`}
               onPress={submit}
               loading={submitting}
               disabled={!online || preparing}
@@ -247,8 +226,7 @@ export default function PayScreen() {
                 accessibilityState={{ selected }}
                 onPress={() => {
                   setMonthKey(item.key)
-                  setAmountText(null)
-                  setErrors((current) => ({ ...current, amount: null, month: null }))
+                  setErrors((current) => ({ ...current, month: null }))
                 }}
                 style={[styles.monthChip, selected && styles.monthChipSelected]}
               >
@@ -264,28 +242,15 @@ export default function PayScreen() {
             <InfoRow label="Month" value={periodLabel(row.year, row.month)} />
             <InfoRow label="Monthly fee" value={formatPkr(row.fee)} />
             {row.paid > 0 ? <InfoRow label="Already paid" value={formatPkr(row.paid)} valueColor={colors.success} /> : null}
-            <InfoRow label="Amount due" value={formatPkr(row.remaining)} strong valueColor={colors.danger} last />
+            <InfoRow label="Amount to pay" value={formatPkr(row.remaining)} strong valueColor={colors.danger} last />
           </Card>
         ) : null}
+        <Text style={styles.footerNote}>Pay the full amount due. For a part payment, pay at the committee office.</Text>
         {row?.status === 'rejected' && row.latestSubmission?.rejection_reason ? (
           <Banner tone="danger" icon={AlertCircle} title="Last time this was rejected">
             {row.latestSubmission.rejection_reason}
           </Banner>
         ) : null}
-
-        <TextField
-          label="Amount you paid"
-          prefix="PKR"
-          value={amountValue}
-          onChangeText={(value) => {
-            setAmountText(value.replace(/[^\d.]/g, ''))
-            if (errors.amount) setErrors((current) => ({ ...current, amount: null }))
-          }}
-          keyboardType="decimal-pad"
-          error={errors.amount}
-          hint="Change this only if you paid part of the fee."
-          maxLength={9}
-        />
 
         <SectionTitle>2 · How did you pay?</SectionTitle>
         <View style={styles.methods}>
@@ -300,7 +265,7 @@ export default function PayScreen() {
                 accessibilityLabel={item.label}
                 onPress={() => {
                   setMethod(item.value)
-                  setErrors((current) => ({ ...current, transactionRef: null, image: null }))
+                  setErrors((current) => ({ ...current, transactionRef: null }))
                 }}
                 style={[styles.method, selected && styles.methodSelected]}
               >
@@ -311,14 +276,8 @@ export default function PayScreen() {
             )
           })}
         </View>
-        {method === 'cash' ? (
-          <Banner tone="info" icon={Banknote}>
-            Use this when you handed cash to a committee member. Add a clear photo of the slip they gave you.
-          </Banner>
-        ) : null}
-
         <TextField
-          label={method === 'cash' ? 'Slip number (optional)' : 'Transaction ID'}
+          label="Transaction ID"
           icon={Hash}
           placeholder={methodMeta.refHint}
           value={transactionRef}
@@ -328,22 +287,10 @@ export default function PayScreen() {
           }}
           autoCapitalize="characters"
           autoCorrect={false}
-          maxLength={80}
+          maxLength={64}
           error={errors.transactionRef}
         />
-        {method !== 'cash' ? (
-          <TextField
-            label="Paid from (optional)"
-            icon={UserRound}
-            placeholder={method === 'bank_transfer' ? 'Account title or last 4 digits' : 'Mobile number used'}
-            value={payerAccount}
-            onChangeText={setPayerAccount}
-            maxLength={60}
-            hint="Helps the committee match your payment if it came from someone else's account."
-          />
-        ) : null}
-
-        <SectionTitle>3 · {method === 'cash' ? 'Slip photo' : 'Payment screenshot'}</SectionTitle>
+        <SectionTitle>3 · Payment screenshot</SectionTitle>
         {image ? (
           <Card style={{ padding: space.sm, gap: space.sm }}>
             <Image source={{ uri: image.uri }} style={styles.preview} contentFit="contain" accessibilityLabel="Selected payment screenshot" />
@@ -364,15 +311,6 @@ export default function PayScreen() {
           </View>
         )}
 
-        <TextField
-          label="Note for the committee (optional)"
-          icon={MessageSquareText}
-          value={note}
-          onChangeText={setNote}
-          maxLength={500}
-          multiline
-          inputStyle={{ minHeight: 72, textAlignVertical: 'top' }}
-        />
       </Screen>
     </KeyboardAvoidingView>
   )
@@ -432,6 +370,7 @@ const styles = StyleSheet.create({
   dropTitle: { ...type.bodyStrong, color: colors.brand900, textAlign: 'center' },
   dropBody: { ...type.small, color: colors.textMuted, textAlign: 'center', marginBottom: space.xs },
   errorText: { ...type.smallStrong, color: colors.danger },
+  footerNote: { ...type.small, color: colors.textMuted },
   footerHint: { ...type.small, color: colors.warning, textAlign: 'center' },
   success: { alignItems: 'center', gap: space.md, paddingTop: space.xxxl, paddingBottom: space.lg },
   successIcon: {

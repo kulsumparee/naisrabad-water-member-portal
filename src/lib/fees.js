@@ -37,8 +37,8 @@ function currentPeriod(now = new Date()) {
   return { year: now.getFullYear(), month: now.getMonth() + 1 }
 }
 
-// One row per billing month. A month the committee has not billed yet is still shown
-// for the current month (at the policy fee) so members can see and pay what is due.
+// One row per billing month. The current month is shown at the policy fee before the
+// committee bills it, but it only becomes payable (and counts as owed) once billed.
 export function buildMonthRows({ bills = [], submissions = [], billingInfo, connection, now = new Date() }) {
   const submissionsByPeriod = new Map()
   submissions.forEach((submission) => {
@@ -114,7 +114,7 @@ export function buildMonthRows({ bills = [], submissions = [], billingInfo, conn
 export function summarize(rows, now = new Date()) {
   const { year, month } = currentPeriod(now)
   const current = rows.find((row) => row.year === year && row.month === month) || null
-  const open = rows.filter((row) => row.remaining > 0)
+  const open = rows.filter((row) => row.billed && row.remaining > 0)
   return {
     current,
     totalOutstanding: open.reduce((sum, row) => sum + row.remaining, 0),
@@ -126,6 +126,6 @@ export function summarize(rows, now = new Date()) {
 
 export function payableRows(rows) {
   return rows
-    .filter((row) => row.remaining > 0 && row.status !== STATUS.PENDING)
+    .filter((row) => row.billed && row.remaining > 0 && row.status !== STATUS.PENDING)
     .sort((left, right) => (left.key < right.key ? -1 : 1))
 }
